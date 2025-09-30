@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Inventory Tracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body { font-family: Arial, sans-serif; margin: 10px; background: #f9f9f9; }
+    h2 { text-align: center; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; background: white; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: center; font-size: 14px; }
+    th { background: #eee; }
+    input, button, select { padding: 8px; margin: 5px 0; width: 100%; font-size: 14px; }
+    .container { max-width: 750px; margin: auto; }
+    .soldOut { background: #f8d7da; } /* red for sold out */
+    .available { background: #d4edda; } /* green for available */
+    .total { margin-top: 15px; font-weight: bold; text-align: right; font-size: 16px; }
+    .btn { background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+    .btn:active { background: #0056b3; }
+    .deleteBtn {
+      background: #dc3545; color: white; border: none; border-radius: 4px;
+      cursor: pointer; padding: 4px 8px; font-size: 12px;
+    }
+    .deleteBtn:active { background: #a71d2a; }
+    .sellInput { width: 60px; padding: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Store Inventory</h2>
+
+    <input id="itemName" placeholder="Item Name">
+    <input id="itemQty" type="number" placeholder="Quantity">
+    <input id="itemPrice" type="number" placeholder="Price per Unit">
+    <input id="itemDate" type="date">
+    <button class="btn" onclick="addItem()">Add Item</button>
+
+    <select id="filter" onchange="renderItems()">
+      <option value="all">Show All</option>
+      <option value="available">Available Only</option>
+      <option value="soldOut">Sold Out Only</option>
+    </select>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Added Qty</th>
+          <th>Sold Qty</th>
+          <th>Qty Left</th>
+          <th>Price</th>
+          <th>Sold Value</th>
+          <th>Total Value (Left)</th>
+          <th>Date</th>
+          <th>Sell</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="inventoryTable"></tbody>
+    </table>
+
+    <div class="total">Inventory Value: ₱<span id="total">0</span></div>
+    <div class="total">Total Sold Value: ₱<span id="soldTotal">0</span></div>
+  </div>
+
+  <script>
+    let inventory = JSON.parse(localStorage.getItem("inventory")) || [];
+
+    function saveInventory() {
+      localStorage.setItem("inventory", JSON.stringify(inventory));
+    }
+
+    function addItem() {
+      const name = document.getElementById("itemName").value;
+      const qty = parseInt(document.getElementById("itemQty").value);
+      const price = parseFloat(document.getElementById("itemPrice").value);
+      const date = document.getElementById("itemDate").value;
+
+      if (!name || isNaN(qty) || isNaN(price)) return alert("Enter valid item details");
+
+      inventory.push({ name, qty, soldQty: 0, price, date });
+      saveInventory();
+      renderItems();
+
+      document.getElementById("itemName").value = "";
+      document.getElementById("itemQty").value = "";
+      document.getElementById("itemPrice").value = "";
+      document.getElementById("itemDate").value = "";
+    }
+
+    function sellItem(index) {
+      const input = document.getElementById(`sellInput${index}`);
+      const amount = parseInt(input.value);
+      if (isNaN(amount) || amount <= 0) return;
+
+      let item = inventory[index];
+      if (item.soldQty + amount > item.qty) {
+        alert("Not enough stock left!");
+        return;
+      }
+
+      item.soldQty += amount;
+      saveInventory();
+      renderItems();
+    }
+
+    function deleteItem(index) {
+      if (confirm("Delete this item?")) {
+        inventory.splice(index, 1);
+        saveInventory();
+        renderItems();
+      }
+    }
+
+    function renderItems() {
+      const tbody = document.getElementById("inventoryTable");
+      tbody.innerHTML = "";
+      let total = 0;
+      let soldTotal = 0;
+      const filter = document.getElementById("filter").value;
+
+      inventory.forEach((item, i) => {
+        const left = item.qty - item.soldQty;
+        const soldValue = item.soldQty * item.price;
+        const leftValue = left * item.price;
+
+        // filter
+        if (filter === "soldOut" && left > 0) return;
+        if (filter === "available" && left <= 0) return;
+
+        if (left > 0) total += leftValue;
+        if (item.soldQty > 0) soldTotal += soldValue;
+
+        tbody.innerHTML += `
+          <tr class="${left <= 0 ? 'soldOut' : 'available'}">
+            <td>${item.name}</td>
+            <td>${item.qty}</td>
+            <td>${item.soldQty}</td>
+            <td>${left}</td>
+            <td>₱${item.price.toFixed(2)}</td>
+            <td>₱${soldValue.toFixed(2)}</td>
+            <td>₱${leftValue.toFixed(2)}</td>
+            <td>${item.date || '-'}</td>
+            <td>
+              <input type="number" id="sellInput${i}" class="sellInput" min="1" max="${left}" placeholder="Qty">
+              <button class="btn" onclick="sellItem(${i})">Sell</button>
+            </td>
+            <td><button class="deleteBtn" onclick="deleteItem(${i})">Delete</button></td>
+          </tr>
+        `;
+      });
+
+      document.getElementById("total").innerText = total.toFixed(2);
+      document.getElementById("soldTotal").innerText = soldTotal.toFixed(2);
+    }
+
+    renderItems();
+  </script>
+</body>
+</html>
